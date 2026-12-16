@@ -342,9 +342,9 @@ struct PackageDetailView: View {
 
     /// The command that matches what you'd actually want to run right now.
     private var suggestedArguments: [String] {
-        if installed == nil { return ["install", ref.kind.brewFlag, ref.token] }
-        if outdated != nil { return ["upgrade", ref.kind.brewFlag, ref.token] }
-        return ["info", ref.kind.brewFlag, ref.token]
+        if installed == nil { return BrewArguments.forPackage(["install", ref.kind.brewFlag], ref.token) }
+        if outdated != nil { return BrewArguments.forPackage(["upgrade", ref.kind.brewFlag], ref.token) }
+        return BrewArguments.forPackage(["info", ref.kind.brewFlag], ref.token)
     }
 
     private var commandCard: some View {

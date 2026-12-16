@@ -401,8 +401,8 @@ private struct AdoptDetailBody: View {
 
     private var commandCard: some View {
         let arguments = candidate.canAdopt
-            ? ["install", "--cask", "--adopt", cask.token]
-            : ["install", "--cask", "--force", cask.token]
+            ? BrewArguments.forPackage(["install", "--cask", "--adopt"], cask.token)
+            : BrewArguments.forPackage(["install", "--cask", "--force"], cask.token)
         let command = (["brew"] + arguments).joined(separator: " ")
         return SectionCard(title: "Command line", systemImage: "terminal") {
             HStack(spacing: 8) {

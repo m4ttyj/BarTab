@@ -168,16 +168,7 @@ final class OperationCenter {
     }
 
     static func openInTerminal(brew: URL, arguments: [String]) {
-        let command = ([brew.path] + arguments).map(shellQuote).joined(separator: " ")
-        let script = """
-            #!/bin/bash
-            echo "Running: \(command)"
-            \(command)
-            status=$?
-            echo
-            echo "Finished with exit code $status. You can close this window."
-
-            """
+        let script = terminalScript(brew: brew, arguments: arguments)
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("bartab-\(UUID().uuidString.prefix(8)).command")
         guard let data = script.data(using: .utf8) else { return }
@@ -186,7 +177,31 @@ final class OperationCenter {
         NSWorkspace.shared.open(url)
     }
 
-    private static func shellQuote(_ value: String) -> String {
+    /// The `.command` file handed to Terminal.
+    ///
+    /// Every value is single-quoted, including in the line that shows the
+    /// command. That line used to wrap the command in double quotes, where `$(…)`
+    /// and backticks still expand — so a package name containing them ran as
+    /// shell code before brew was even reached. The script also deletes itself
+    /// on start: bash keeps reading from its open file, and nothing is left
+    /// behind in the temporary folder.
+    nonisolated static func terminalScript(brew: URL, arguments: [String]) -> String {
+        let command = ([brew.path] + arguments).map(shellQuote).joined(separator: " ")
+        return """
+            #!/bin/bash
+            rm -f -- "$0"
+            printf '%s\\n' \(shellQuote("Running: " + command))
+            \(command)
+            status=$?
+            echo
+            echo "Finished with exit code $status. You can close this window."
+
+            """
+    }
+
+    nonisolated static func shellQuote(_ value: String) -> String {
+        // An empty argument has to survive as '' rather than vanish.
+        if value.isEmpty { return "''" }
         guard value.rangeOfCharacter(from: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_./=@:+")).inverted) != nil else {
             return value
         }

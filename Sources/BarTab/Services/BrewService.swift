@@ -251,7 +251,7 @@ struct BrewService: Sendable {
 
     /// Installed packages that depend on `token` — i.e. what breaks if you remove it.
     func dependents(of token: String) async -> [String] {
-        guard let result = try? await runner.capture(["uses", "--installed", token]),
+        guard let result = try? await runner.capture(BrewArguments.forPackage(["uses", "--installed"], token)),
               result.succeeded else { return [] }
         return result.stdoutText
             .split(whereSeparator: \.isWhitespace)
@@ -262,7 +262,7 @@ struct BrewService: Sendable {
     /// Full recursive dependency list for a not-yet-installed formula.
     func dependencies(of token: String, kind: PackageKind) async -> [String] {
         guard kind == .formula else { return [] }
-        guard let result = try? await runner.capture(["deps", "--formula", token]), result.succeeded else { return [] }
+        guard let result = try? await runner.capture(BrewArguments.forPackage(["deps", "--formula"], token)), result.succeeded else { return [] }
         return result.stdoutText.split(separator: "\n").map(String.init)
     }
 

@@ -57,6 +57,9 @@ enum AppUpdateChecker {
         else {
             throw BrewError(message: "GitHub's response didn't contain a release.")
         }
+        guard SafeLink.isBarTabRelease(url) else {
+            throw BrewError(message: "GitHub's release link pointed somewhere unexpected.")
+        }
         guard !root["draft"].bool, !root["prerelease"].bool else {
             throw BrewError(message: "The newest release is a draft or pre-release.")
         }

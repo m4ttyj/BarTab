@@ -152,6 +152,19 @@ build you test behaves exactly like a build you ship. You can also open
 `Package.swift` in Xcode and run the `BarTab` scheme, though that runs the bare
 executable without the bundle's icon.
 
+### Tests
+
+```bash
+swift test
+```
+
+The suite pins down how BarTab handles data it didn't produce — package names,
+homepages and release links all come from Homebrew's metadata, third-party taps,
+formulae.brew.sh or GitHub. It checks that a package name can't run as shell code
+in a Run in Terminal script (by generating the real script and running it), can't
+be read as a brew flag, and that only web pages and BarTab's own releases are
+ever opened.
+
 ## Distribution
 
 BarTab cannot go to the Mac App Store. Store apps must be sandboxed, and the

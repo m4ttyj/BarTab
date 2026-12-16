@@ -48,7 +48,10 @@ enum AppManagementPermission {
                 let userWritable = (info.st_mode & S_IWUSR) != 0
                 guard ownedByUs, userWritable else { continue }
 
-                let probePath = path + "/.bartab-write-test"
+                // Unique per probe: several checks can overlap, and with one shared
+                // name the O_EXCL create of the second failed while the first held
+                // it, making a correct answer look inconclusive.
+                let probePath = path + "/.bartab-write-test-" + UUID().uuidString
                 let descriptor = open(probePath, O_CREAT | O_WRONLY | O_EXCL, 0o600)
                 if descriptor >= 0 {
                     close(descriptor)

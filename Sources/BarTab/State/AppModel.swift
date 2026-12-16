@@ -193,7 +193,7 @@ final class AppModel {
         // update waiting. Discarded once the running build catches up.
         if let version = defaults.string(forKey: Key.knownAppUpdateVersion),
            let link = defaults.string(forKey: Key.knownAppUpdateURL),
-           let url = URL(string: link),
+           let url = URL(string: link), SafeLink.isBarTabRelease(url),
            AppUpdateChecker.isVersion(version, newerThan: AppUpdateChecker.runningVersion) {
             availableAppUpdate = AppRelease(version: version, tag: "v\(version)", url: url, publishedAt: nil)
         }
@@ -296,27 +296,37 @@ final class AppModel {
 
     // MARK: - Local refresh
 
+    /// Bumped by every refresh. Refreshes overlap — an operation finishing, ⌘R,
+    /// the self-updating toggle — and the slower, older one finishing last would
+    /// otherwise overwrite fresher results with stale ones.
+    private var refreshGeneration = 0
+
     func refreshLocal() async {
         guard let service else { return }
+        refreshGeneration += 1
+        let generation = refreshGeneration
         isLoadingLocal = true
         localError = nil
-        defer { isLoadingLocal = false }
+        defer { if generation == refreshGeneration { isLoadingLocal = false } }
 
         do {
             async let installedTask = service.installedPackages()
             async let outdatedTask = service.outdatedPackages(greedy: includeSelfUpdatingCasks)
             let (packages, outdatedItems) = try await (installedTask, outdatedTask)
+            guard generation == refreshGeneration else { return }
             installed = packages
             outdated = outdatedItems
             installedByID = Dictionary(uniqueKeysWithValues: packages.map { ($0.id, $0) })
             outdatedByID = Dictionary(outdatedItems.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             lastLocalRefresh = Date()
         } catch {
+            guard generation == refreshGeneration else { return }
             localError = error.localizedDescription
         }
 
         // Sizes are slower and non-essential, so they land separately.
         let usage = await service.diskUsage()
+        guard generation == refreshGeneration else { return }
         if !usage.isEmpty { sizes = usage }
         await scanApps()
 
@@ -516,7 +526,7 @@ final class AppModel {
             await checkAppManagement()
             operations.enqueue(
                 title: "Adopt \(candidate.app.displayName)",
-                arguments: ["install", "--cask", "--adopt", candidate.cask.token]
+                arguments: BrewArguments.forPackage(["install", "--cask", "--adopt"], candidate.cask.token)
             )
             section = .activity
         }
@@ -528,7 +538,7 @@ final class AppModel {
             for candidate in adoptionCandidates where candidate.canAdopt {
                 operations.enqueue(
                     title: "Adopt \(candidate.app.displayName)",
-                    arguments: ["install", "--cask", "--adopt", candidate.cask.token]
+                    arguments: BrewArguments.forPackage(["install", "--cask", "--adopt"], candidate.cask.token)
                 )
             }
             section = .activity
@@ -540,7 +550,7 @@ final class AppModel {
     func replaceWithCask(_ candidate: AdoptionCandidate) {
         operations.enqueue(
             title: "Replace \(candidate.app.displayName) with Homebrew's copy",
-            arguments: ["install", "--cask", "--force", candidate.cask.token]
+            arguments: BrewArguments.forPackage(["install", "--cask", "--force"], candidate.cask.token)
         )
         section = .activity
     }
@@ -552,12 +562,12 @@ final class AppModel {
     // MARK: - Actions
 
     func install(_ ref: PackageRef) {
-        operations.enqueue(title: "Install \(ref.token)", arguments: ["install", ref.kind.brewFlag, ref.token])
+        operations.enqueue(title: "Install \(ref.token)", arguments: BrewArguments.forPackage(["install", ref.kind.brewFlag], ref.token))
         section = .activity
     }
 
     func upgrade(_ ref: PackageRef) {
-        operations.enqueue(title: "Upgrade \(ref.token)", arguments: ["upgrade", ref.kind.brewFlag, ref.token])
+        operations.enqueue(title: "Upgrade \(ref.token)", arguments: BrewArguments.forPackage(["upgrade", ref.kind.brewFlag], ref.token))
         section = .activity
     }
 
@@ -567,10 +577,13 @@ final class AppModel {
     }
 
     func uninstall(_ ref: PackageRef, zap: Bool = false) {
-        var args = ["uninstall", ref.kind.brewFlag]
-        if zap && ref.kind == .cask { args = ["uninstall", "--cask", "--zap"] }
-        args.append(ref.token)
-        operations.enqueue(title: "Uninstall \(ref.token)", arguments: args)
+        let options = zap && ref.kind == .cask
+            ? ["uninstall", "--cask", "--zap"]
+            : ["uninstall", ref.kind.brewFlag]
+        operations.enqueue(
+            title: "Uninstall \(ref.token)",
+            arguments: BrewArguments.forPackage(options, ref.token)
+        )
         section = .activity
     }
 
@@ -581,7 +594,7 @@ final class AppModel {
         guard ref.kind == .cask else { return }
         operations.enqueue(
             title: "Remove \(ref.token) from Homebrew",
-            arguments: ["uninstall", "--cask", "--force", ref.token]
+            arguments: BrewArguments.forPackage(["uninstall", "--cask", "--force"], ref.token)
         )
         section = .activity
     }
@@ -591,7 +604,7 @@ final class AppModel {
     }
 
     func reinstall(_ ref: PackageRef) {
-        operations.enqueue(title: "Reinstall \(ref.token)", arguments: ["reinstall", ref.kind.brewFlag, ref.token])
+        operations.enqueue(title: "Reinstall \(ref.token)", arguments: BrewArguments.forPackage(["reinstall", ref.kind.brewFlag], ref.token))
         section = .activity
     }
 
@@ -599,7 +612,7 @@ final class AppModel {
         guard ref.kind == .formula else { return }
         operations.enqueue(
             title: pinned ? "Pin \(ref.token)" : "Unpin \(ref.token)",
-            arguments: [pinned ? "pin" : "unpin", ref.token]
+            arguments: BrewArguments.forPackage([pinned ? "pin" : "unpin"], ref.token)
         )
     }
 
@@ -650,7 +663,7 @@ final class AppModel {
     }
 
     func openAppReleasePage() {
-        guard let availableAppUpdate else { return }
+        guard let availableAppUpdate, SafeLink.isBarTabRelease(availableAppUpdate.url) else { return }
         NSWorkspace.shared.open(availableAppUpdate.url)
     }
 
@@ -658,7 +671,7 @@ final class AppModel {
     /// replaces /Applications/BarTab.app as part of this, so the command needs to
     /// outlive the very app that started it.
     func upgradeSelfInTerminal() {
-        openInTerminal(["upgrade", "--cask", "bartab"])
+        openInTerminal(BrewArguments.forPackage(["upgrade", "--cask"], "bartab"))
     }
 
     private func recordHomebrewUpdate() {
@@ -700,8 +713,9 @@ final class AppModel {
         OperationCenter.openInTerminal(brew: env.brewURL, arguments: arguments)
     }
 
+    /// Opens a package's homepage, but only if it's a web page — see SafeLink.
     func openHomepage(_ urlString: String?) {
-        guard let urlString, let url = URL(string: urlString) else { return }
+        guard let url = SafeLink.webPage(urlString) else { return }
         NSWorkspace.shared.open(url)
     }
 

@@ -9,6 +9,12 @@ let package = Package(
             name: "BarTab",
             path: "Sources/BarTab",
             swiftSettings: [.swiftLanguageMode(.v6)]
-        )
+        ),
+        .testTarget(
+            name: "BarTabTests",
+            dependencies: ["BarTab"],
+            path: "Tests/BarTabTests",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
     ]
 )

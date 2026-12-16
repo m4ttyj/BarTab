@@ -22,7 +22,9 @@ struct BarTabApp: App {
         .defaultSize(width: 1180, height: 760)
         .commands {
             CommandGroup(after: .toolbar) {
-                ForEach(Array(SidebarSection.allCases.enumerated()), id: \.element) { index, section in
+                // ⌘1–⌘9 only: Character("10") traps, so a tenth section would
+                // crash the app at launch rather than just going without a key.
+                ForEach(Array(SidebarSection.allCases.prefix(9).enumerated()), id: \.element) { index, section in
                     Button(section.title) { model.section = section }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
                 }
