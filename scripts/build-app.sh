@@ -38,8 +38,8 @@ cd "$ROOT"
 
 APP_NAME="BarTab"
 BUNDLE_ID="co.damtech.bartab"
-VERSION="1.4"
-BUILD_NUMBER="5"
+VERSION="1.5"
+BUILD_NUMBER="6"
 MIN_MACOS="14.0"
 
 CONFIG="release"
