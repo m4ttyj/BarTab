@@ -3,9 +3,16 @@ import SwiftUI
 @main
 struct BarTabApp: App {
     @State private var model = AppModel()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    static let mainWindowID = "main"
 
     var body: some Scene {
-        WindowGroup {
+        // `Window`, not `WindowGroup`: BarTab has one main window, and a single-
+        // instance scene with an id is what `openWindow(id:)` can bring back
+        // after it has been closed. It also drops File → New Window, which only
+        // ever produced a second view of the same state.
+        Window("BarTab", id: BarTabApp.mainWindowID) {
             RootView()
                 .environment(model)
                 .frame(minWidth: 900, minHeight: 560)

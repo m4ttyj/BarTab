@@ -165,7 +165,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key>         <true/>
     <key>NSHumanReadableCopyright</key>        <string>© 2026 Matthew Jarrett. MIT licensed. Not affiliated with the Homebrew project.</string>
     <key>NSPrincipalClass</key>                <string>NSApplication</string>
-    <key>NSSupportsAutomaticTermination</key>  <true/>
+    <key>NSSupportsAutomaticTermination</key>  <false/>
     <key>NSSupportsSuddenTermination</key>     <true/>
 </dict>
 </plist>

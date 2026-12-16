@@ -242,7 +242,19 @@ final class AppModel {
 
     // MARK: - Setup
 
+    private var hasStarted = false
+
+    /// Called from the main window's `.task`. In testing a closed-and-reopened
+    /// `Window` kept its view and didn't run the task again, but nothing promises
+    /// that — so only the first call does the real startup, and any later one
+    /// just refreshes if the data has gone stale.
     func start() async {
+        guard !hasStarted else {
+            await refreshLocalIfStale()
+            return
+        }
+        hasStarted = true
+
         do {
             let env = try BrewEnvironment.discover()
             self.env = env

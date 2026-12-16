@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var maintenanceSelection: MaintenanceTask? = .doctor
 
@@ -14,6 +15,7 @@ struct RootView: View {
                 splitView
             }
         }
+        .onAppear { MainWindow.register(openWindow) }
     }
 
     @ViewBuilder

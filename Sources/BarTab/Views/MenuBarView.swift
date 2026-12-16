@@ -52,9 +52,11 @@ enum MenuBarIcon {
 
 struct MenuBarLabel: View {
     let pending: Int
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Image(nsImage: MenuBarIcon.image(pending: pending))
+            .onAppear { MainWindow.register(openWindow) }
     }
 }
 
@@ -98,7 +100,10 @@ struct MenuBarMenu: View {
         Divider()
         Button("Check for Updates") { model.updateHomebrew(showActivity: false) }
             .disabled(model.operations.isBusy)
-        Button("Open BarTab") { MenuBarMenu.activateMainWindow() }
+        // Brings the window forward if it's open, recreates it if it was closed.
+        // Fronting an existing window alone left no way back once it had been
+        // shut while BarTab carried on in the menu bar.
+        Button("Open BarTab") { MainWindow.show() }
         Divider()
         Button("Quit BarTab") { NSApp.terminate(nil) }
     }
@@ -112,13 +117,6 @@ struct MenuBarMenu: View {
         case 1: return "1 update available"
         case let count: return "\(count) updates available"
         }
-    }
-
-    /// Brings the existing window forward. Deliberately doesn't open a new one:
-    /// the app keeps its Dock icon, so reopening a closed window is the Dock's job.
-    static func activateMainWindow() {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first { $0.canBecomeMain }?.makeKeyAndOrderFront(nil)
     }
 }
 
